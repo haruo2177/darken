@@ -37,6 +37,15 @@ ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" JAVA_HOME="/c/Program Files/Android/And
 ./gradlew lintDebug
 ```
 
+上の2つが終わったら、releaseビルドも実行してください（release版はコードを圧縮するため、debugビルドでは出ない失敗を検出する）:
+
+```bash
+ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" \
+./gradlew assembleRelease
+```
+
+署名用の鍵ファイル（`keystore.properties` / `release-keystore.jks`）がなく `validateSigningRelease` で失敗する環境では、代わりに `./gradlew :app:minifyReleaseWithR8`（コード圧縮だけを実行。署名は不要）を実行し、出力の「ビルド結果」にその旨を書く。
+
 ### 2.5 単体テスト
 
 `app/src/test` 配下にテストがある場合は単体テストも実行すること:
@@ -81,6 +90,7 @@ ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" JAVA_HOME="/c/Program Files/Android/And
 ## ビルド結果
 - assembleDebug: ✅ 成功 / ❌ 失敗（エラー内容）
 - lintDebug: ✅ 成功 / ⚠️ 警告あり / ❌ 失敗（エラー内容）
+- assembleRelease: ✅ 成功 / ❌ 失敗（エラー内容）
 
 ## レビュー結果: ✅ 問題なし / ⚠️ 軽微な指摘あり / ❌ 要修正
 

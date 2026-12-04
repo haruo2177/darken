@@ -31,6 +31,7 @@
 - 永続化: 必要になったら DataStore（設定値）/ Room（構造化データ）
 - テスト: JUnit による単体テスト（`app/src/test`）
 - ビルド: Gradle Kotlin DSL + バージョンカタログ（`gradle/libs.versions.toml`）
+- 配布: release 版は R8 でコードとリソースを圧縮する。debug 版と挙動が変わりうるので、動作確認は release 版を端末に入れて行う（debug 版はビルド・lint・単体テスト用）。keep ルールが必要になったら `app/proguard-rules.pro` を作り、`app/build.gradle.kts` の `proguardFiles` に追加する
 - バージョン: `versionCode` / `versionName` は同じ整数（`1`, `2`, ...）。Git タグ・GitHub リリースは `v1`, `v2`, ...
 
 ## アプリ固有のレビュー観点

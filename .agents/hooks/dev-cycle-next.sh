@@ -61,7 +61,7 @@ mapping = {
     "review": (
         "【dev-cycle 実行中の場合のみ適用】フェーズ5（コードレビュー）が完了した。"
         "**レビュー結果がOKの場合は同一ターン内でフェーズ6（インストール・動作確認）に進み、"
-        "Bash で gradle installDebug を実行すること**。"
+        "Bash で gradle installRelease を実行すること**。"
         "要修正の場合は Skill(implement) に差し戻す。"
         "dev-cycle 外で /review を単独実行した場合はこの指示を無視してよい。"
     ),

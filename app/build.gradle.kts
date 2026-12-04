@@ -39,8 +39,12 @@ android {
 
     buildTypes {
         release {
-            // debug と release の挙動差を避けるため R8 は使わない
-            isMinifyEnabled = false
+            // 配布する APK を小さくするため、R8 でコードとリソースを圧縮する。
+            // debug 版と挙動が変わりうるので、動作確認は release 版で行う。
+            // keep ルールが必要になったら app/proguard-rules.pro を作り、下の proguardFiles に追加する
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }

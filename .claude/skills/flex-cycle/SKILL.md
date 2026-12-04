@@ -30,8 +30,8 @@ argument-hint: "[#issue-number | タスク内容]"
 | 計画レビュー | 別インスタンスで計画をレビュー | dev-cycle フェーズ3（`/plan-review`） |
 | 実装 | 変更を行う | dev-cycle フェーズ4（`/implement`） |
 | コードレビュー | 別インスタンスで差分をレビュー（ビルド・lint・単体テスト含む） | dev-cycle フェーズ5（`/review`） |
-| 自動検証 | `./gradlew assembleDebug` / `lintDebug` / `:app:testDebugUnitTest` | `/review` 手順2・2.5 |
-| 手動確認 | 実機に debug 版を入れてユーザーに確認してもらう | dev-cycle フェーズ6 |
+| 自動検証 | `./gradlew assembleDebug` / `lintDebug` / `assembleRelease` / `:app:testDebugUnitTest` | `/review` 手順2・2.5 |
+| 手動確認 | 実機に release 版を入れてユーザーに確認してもらう | dev-cycle フェーズ6 |
 | ゴミファイル・差分確認 | 不要ファイル・秘密情報の混入チェック | dev-cycle フェーズ7・8 |
 | ドキュメント更新・レビュー | README・設計ドキュメントの更新と読み直し | dev-cycle フェーズ9・10 |
 | コミット & push | `/git-diff-processor` で 1 コミットにまとめて push | dev-cycle フェーズ11 |
@@ -62,9 +62,9 @@ argument-hint: "[#issue-number | タスク内容]"
 - 実行ステップが大きい場合は、レビュー可能な粒度に分割し、それぞれに対のレビューを置く
 - 各ステップに「何を行うか」「成果物は何か」「レビューで何を確認するか（合格基準）」を書く
 - 工程選びの目安:
-  - アプリのコード・リソース・Gradle 設定（`app/`, `gradle/`, `*.gradle.kts`）に触れる → 実装・コードレビュー・自動検証・コミットは必須。画面や挙動が変わるなら手動確認とリリースも入れる
+  - アプリのコード・リソース・Gradle 設定（`app/`, `gradle/`, `*.gradle.kts`）に触れる → 実装・コードレビュー・自動検証・コミットは必須。画面や挙動が変わるなら手動確認とリリースも入れる。リリースを入れるときは手動確認（release 版）も入れる。Gradle 設定の変更は release 版だけ動かなくなることがあるので手動確認を入れる
   - ドキュメント・スキル・エージェント設定のみ → 自動検証・手動確認・リリースは省いてよい
-  - 依存更新 → 自動検証は必須。挙動に影響しうるなら手動確認も入れる
+  - 依存更新 → 自動検証は必須。release 版だけ動かなくなることがある（コード圧縮の影響）ので手動確認も入れる
   - 作業の結果、別のタスクが見つかった → 起票を入れる
 - Issue 番号がある場合、最後に Issue をクローズするステップを入れる（リリースを含む場合は dev-cycle フェーズ12 手順5 に準じる。含まない場合はコミット & push 後に `gh issue close <n>`）
 

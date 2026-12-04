@@ -2,10 +2,14 @@
 # ビルド＆インストールの所要時間を計測・記録し、過去の実績と比較する。
 #
 # 使い方:
-#   bash .claude/skills/dev-cycle/build-timer.sh <debug|release> <issue番号> <バージョン or -> -- <コマンド...>
+#   bash .claude/skills/dev-cycle/build-timer.sh <種別> <issue番号> <バージョン or -> -- <コマンド...>
+# 種別（同じ種別どうしで比較する。スクリプトは値を検査しない）:
+#   release-check … dev-cycle フェーズ6（動作確認用の installRelease。直前のレビューでビルド済みのため主にインストール時間）
+#   release       … dev-cycle フェーズ12（バージョン更新後の installRelease。R8 が再実行される）
+#   debug         … 手動で debug 版を入れるとき
 # 例:
 #   ANDROID_HOME="$LOCALAPPDATA/Android/Sdk" JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" \
-#   bash .claude/skills/dev-cycle/build-timer.sh debug 46 - -- ./gradlew installDebug -Pandroid.inject.device.serial=XXXX
+#   bash .claude/skills/dev-cycle/build-timer.sh release-check 46 - -- ./gradlew installRelease -Pandroid.inject.device.serial=XXXX
 #
 # 記録先: .claude/build-times.csv（端末固有の値なので .git/info/exclude で除外し、コミットしない）
 # 比較: 同じ種別の直近5件（成功のみ）の中央値と比べ、1.5倍以上かつ30秒以上長ければ SLOWER と表示する。
@@ -14,7 +18,7 @@
 set -u
 
 if [ $# -lt 5 ] || [ "$4" != "--" ]; then
-  echo "usage: $0 <debug|release> <issue> <version|-> -- <command...>" >&2
+  echo "usage: $0 <release-check|release|debug> <issue> <version|-> -- <command...>" >&2
   exit 2
 fi
 

@@ -29,6 +29,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew assembleRelease                  # release ビルド
 ```
 
-release ビルドの署名には、リポジトリ直下の `keystore.properties` と keystore ファイル `release-keystore.jks` が必要です。どちらもコミットしません。
+release ビルドでは、APK を小さくするため R8 でコードとリソースを圧縮します。圧縮で debug ビルドと挙動が変わりうるため、端末での動作確認も release ビルドで行います（debug ビルドはコンパイルの確認・lint・単体テストに使います）。
+
+release ビルドの署名には、リポジトリ直下の `keystore.properties` と keystore ファイル `release-keystore.jks` が必要です。どちらもコミットしません。動作確認も release ビルドで行うため、リリース時だけでなく動作確認の時点でこの 2 つが必要です。
 
 `keystore.properties` には `storePassword` / `keyAlias` / `keyPassword` を書きます。`storeFile`（keystore のパス）は省略でき、省略すると `release-keystore.jks` が使われます。
