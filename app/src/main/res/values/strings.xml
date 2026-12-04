@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Darken</string>
+    <string name="dim_switch_label">画面を暗くする</string>
+    <string name="dim_switch_description">明るさを最低にしてもまぶしいときに、画面全体をさらに暗くします。</string>
+    <string name="service_status_running">ユーザー補助の許可: オン</string>
+    <string name="service_status_stopped">ユーザー補助の許可: オフ（暗くするには許可が必要です）</string>
+    <string name="permission_guide_title">ユーザー補助の許可が必要です</string>
+    <string name="permission_guide_message">画面全体を暗くするために、ユーザー補助の許可を使います。画面の内容は読み取りません。\n\n1.「設定を開く」を押す\n2.「ダウンロードしたアプリ」の「Darken」を選ぶ\n3.「Darken を使用」をオンにして「許可」を押す\n4. 戻るボタンでこの画面に戻ると、自動で暗くなります</string>
+    <string name="permission_guide_open_settings">設定を開く</string>
+    <string name="permission_guide_cancel">キャンセル</string>
+    <string name="accessibility_service_summary">画面全体をさらに暗くします</string>
+    <string name="accessibility_service_description">画面全体に暗い膜を重ねて、明るさを最低にしたときよりさらに暗くします。画面の内容は読み取らず、操作も行いません。</string>
 </resources>

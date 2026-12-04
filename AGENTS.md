@@ -26,6 +26,7 @@
 - アーキテクチャ: MVVM + Clean Architecture
   - `ui/`（画面・ViewModel）→ `domain/`（モデル・リポジトリのインターフェース）← `data/`（リポジトリの実装）
   - 状態は ViewModel が `StateFlow` で公開し、画面は `collectAsStateWithLifecycle` で購読する
+  - `service/`（ユーザー補助サービス。`domain/` のリポジトリに依存し、リポジトリを購読して暗い膜を出し入れする）
 - DI: Hilt（`di/` にモジュールを置く）
 - 非同期: Kotlin Coroutines / Flow
 - 永続化: 必要になったら DataStore（設定値）/ Room（構造化データ）
@@ -38,14 +39,38 @@
 
 `/review` がこの節の項目を追加で確認する。機能が増えたら追記する。
 
-- （なし）
+- 状態の書き込みは、すべてリポジトリ経由で行っている（画面やサービスが、リポジトリを通さずに暗さの状態を変えていない）
+- ユーザー補助サービスの宣言は最小にしている（画面の内容を取得しない、イベント種別を指定しない、`isAccessibilityTool` を付けない、アクセシビリティボタンのフラグを付けない）
+- 外部から暗さを操作できる口（exported なレシーバーなど）を作っていない
 
 ## 動作確認用の権限付与
 
-dev-cycle がインストール後に実行する `adb` コマンド（危険な権限を宣言したら追記する）。`<シリアル>` は対象端末のシリアル。
+dev-cycle がインストール後に実行する `adb` コマンド（危険な権限を宣言したら追記する）。`<シリアル>` は対象端末のシリアル。インストール後に実行するのは「付与」だけ。「取り消し」は、許可がないときの案内を確かめるときに使う。
 
-- 付与: （なし）
-- 取り消し: （なし）
+付与（ユーザー補助の許可。ほかのアプリのユーザー補助サービスは残す）:
+
+```bash
+export PATH="$LOCALAPPDATA/Android/Sdk/platform-tools:$PATH"; export MSYS_NO_PATHCONV=1
+SVC=io.github.haruo2177.darken/io.github.haruo2177.darken.service.DimAccessibilityService
+CUR=$(adb -s <シリアル> shell settings get secure enabled_accessibility_services | tr -d '\r')
+case ":$CUR:" in *":$SVC:"*) NEW="$CUR";; ":null:"|"::") NEW="$SVC";; *) NEW="$CUR:$SVC";; esac
+adb -s <シリアル> shell settings put secure enabled_accessibility_services "$NEW" && adb -s <シリアル> shell settings put secure accessibility_enabled 1
+```
+
+取り消し（Darken の分だけ除く）:
+
+```bash
+export PATH="$LOCALAPPDATA/Android/Sdk/platform-tools:$PATH"; export MSYS_NO_PATHCONV=1
+SVC=io.github.haruo2177.darken/io.github.haruo2177.darken.service.DimAccessibilityService
+CUR=$(adb -s <シリアル> shell settings get secure enabled_accessibility_services | tr -d '\r')
+NEW=$(printf '%s' "$CUR" | tr ':' '\n' | grep -vxF "$SVC" | paste -sd: -)
+[ -n "$NEW" ] && [ "$NEW" != "$CUR" ] && adb -s <シリアル> shell settings put secure enabled_accessibility_services "$NEW"
+```
+
+- どちらも対象端末で効くことを確認済み。ただし、付与の「現在の値が空 / `null`」の分岐は実機では未検証。
+- 取り消しは、Darken だけが有効な場合や Darken が含まれていない場合は何もせず、終了コード 1 で終わるが、失敗ではない。Darken だけが有効な場合は、端末の設定画面でオフにする。
+- 取り消すとサービスが切断され、暗さはオフに戻る。
+- 強制停止（`am force-stop`）すると、ユーザー補助の許可が外れる。上書きインストールでは外れない。
 
 例（通知の権限）:
 
