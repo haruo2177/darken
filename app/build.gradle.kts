@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.haruo2177.darken"
         minSdk = 36
         targetSdk = 36
-        versionCode = 2
-        versionName = "2"
+        versionCode = 3
+        versionName = "3"
     }
 
     signingConfigs {
