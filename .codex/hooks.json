@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .agents/hooks/dev-cycle-next.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
