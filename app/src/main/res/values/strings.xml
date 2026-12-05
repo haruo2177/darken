@@ -3,6 +3,8 @@
     <string name="app_name">Darken</string>
     <string name="dim_switch_label">画面を暗くする</string>
     <string name="dim_switch_description">明るさを最低にしてもまぶしいときに、画面全体をさらに暗くします。</string>
+    <string name="brightness_label">明るさ</string>
+    <string name="brightness_value">%1$d%%</string>
     <string name="service_status_running">ユーザー補助の許可: オン</string>
     <string name="service_status_stopped">ユーザー補助の許可: オフ（暗くするには許可が必要です）</string>
     <string name="permission_guide_title">ユーザー補助の許可が必要です</string>

@@ -4,7 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import io.github.haruo2177.darken.data.repository.InMemoryDimRepository
+import io.github.haruo2177.darken.data.repository.DataStoreDimRepository
 import io.github.haruo2177.darken.domain.repository.DimRepository
 import javax.inject.Singleton
 
@@ -14,5 +14,5 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindDimRepository(impl: InMemoryDimRepository): DimRepository
+    abstract fun bindDimRepository(impl: DataStoreDimRepository): DimRepository
 }

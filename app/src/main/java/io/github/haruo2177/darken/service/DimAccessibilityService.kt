@@ -35,7 +35,8 @@ class DimAccessibilityService : AccessibilityService() {
         scope = newScope
         newScope.launch {
             dimRepository.dimState.collect { state ->
-                if (state.enabled) newOverlay.show(state.level) else newOverlay.hide()
+                // 読み込み前（null）は膜を出さない
+                if (state?.enabled == true) newOverlay.show(state.level) else newOverlay.hide()
             }
         }
         dimRepository.setServiceRunning(true)

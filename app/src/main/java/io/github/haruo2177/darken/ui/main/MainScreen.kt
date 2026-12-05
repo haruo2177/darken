@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     MainScreenContent(
         uiState = uiState,
         onToggle = viewModel::onToggle,
+        onBrightnessChange = viewModel::onBrightnessChange,
         onOpenSettingsFromGuide = {
             viewModel.onGuideSettingsOpened()
             openAccessibilitySettings()
@@ -57,6 +59,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 fun MainScreenContent(
     uiState: MainUiState,
     onToggle: (Boolean) -> Unit,
+    onBrightnessChange: (Float) -> Unit,
     onOpenSettingsFromGuide: () -> Unit,
     onDismissGuide: () -> Unit,
 ) {
@@ -77,28 +80,57 @@ fun MainScreenContent(
                 style = MaterialTheme.typography.headlineMedium
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            // 保存した値を読み込むまでは、スイッチとスライダーを出さない
+            if (!uiState.isLoading) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.dim_switch_label),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = stringResource(R.string.dim_switch_description),
-                        style = MaterialTheme.typography.bodyMedium
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dim_switch_label),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.dim_switch_description),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Switch(
+                        checked = uiState.dimEnabled,
+                        onCheckedChange = onToggle
                     )
                 }
-                Switch(
-                    checked = uiState.dimEnabled,
-                    onCheckedChange = onToggle
-                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.brightness_label),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.brightness_value, uiState.brightnessPercent),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    // 左ほど暗い（端末の明るさバーと同じ向き）
+                    // 端は押しづらく、戻るジェスチャーともぶつかるので、外側の余白に足して画面端から 52dp 離す
+                    // つまみは暗さの刻み（5%）ごとに止まる
+                    Slider(
+                        value = uiState.brightness,
+                        onValueChange = onBrightnessChange,
+                        modifier = Modifier.padding(horizontal = 28.dp),
+                        valueRange = MainUiState.MIN_BRIGHTNESS..MainUiState.MAX_BRIGHTNESS,
+                        steps = MainUiState.BRIGHTNESS_SLIDER_STEPS
+                    )
+                }
             }
 
             Text(
@@ -139,8 +171,9 @@ fun MainScreenContent(
 private fun MainScreenStoppedPreview() {
     DarkenTheme {
         MainScreenContent(
-            uiState = MainUiState(),
+            uiState = MainUiState(isLoading = false),
             onToggle = {},
+            onBrightnessChange = {},
             onOpenSettingsFromGuide = {},
             onDismissGuide = {},
         )
@@ -152,8 +185,9 @@ private fun MainScreenStoppedPreview() {
 private fun MainScreenEnabledPreview() {
     DarkenTheme {
         MainScreenContent(
-            uiState = MainUiState(dimEnabled = true, serviceRunning = true),
+            uiState = MainUiState(isLoading = false, dimEnabled = true, brightness = 0.3f, serviceRunning = true),
             onToggle = {},
+            onBrightnessChange = {},
             onOpenSettingsFromGuide = {},
             onDismissGuide = {},
         )
@@ -165,8 +199,9 @@ private fun MainScreenEnabledPreview() {
 private fun MainScreenGuidePreview() {
     DarkenTheme {
         MainScreenContent(
-            uiState = MainUiState(showPermissionGuide = true),
+            uiState = MainUiState(isLoading = false, showPermissionGuide = true),
             onToggle = {},
+            onBrightnessChange = {},
             onOpenSettingsFromGuide = {},
             onDismissGuide = {},
         )

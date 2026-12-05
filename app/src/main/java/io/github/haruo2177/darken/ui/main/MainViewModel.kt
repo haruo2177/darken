@@ -3,6 +3,7 @@ package io.github.haruo2177.darken.ui.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.haruo2177.darken.domain.model.DimState
 import io.github.haruo2177.darken.domain.repository.DimRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +36,29 @@ class MainViewModel @Inject constructor(
         dimRepository.serviceRunning,
         guideState,
     ) { dimState, serviceRunning, guide ->
-        MainUiState(
-            dimEnabled = dimState.enabled,
-            serviceRunning = serviceRunning,
-            showPermissionGuide = guide != GuideState.NONE,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
+        buildUiState(dimState, serviceRunning, guide)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        // 読み込み済みなら最初から正しい状態を出し、画面を開いた直後のちらつきを防ぐ
+        buildUiState(
+            dimRepository.dimState.value,
+            dimRepository.serviceRunning.value,
+            guideState.value,
+        ),
+    )
+
+    private fun buildUiState(
+        dimState: DimState?,
+        serviceRunning: Boolean,
+        guide: GuideState,
+    ): MainUiState = MainUiState(
+        isLoading = dimState == null,
+        dimEnabled = dimState?.enabled == true && serviceRunning,
+        brightness = MainUiState.brightnessFromLevel(dimState?.level ?: DimState.DEFAULT_LEVEL),
+        serviceRunning = serviceRunning,
+        showPermissionGuide = guide != GuideState.NONE,
+    )
 
     fun onToggle(enabled: Boolean) {
         if (!enabled) {
@@ -51,6 +69,11 @@ class MainViewModel @Inject constructor(
         } else {
             guideState.value = GuideState.SHOWING
         }
+    }
+
+    /** スライダーで明るさを変える。暗さに変えて保存する。オン/オフは変えない（オフのときに動かしても暗くならない）。 */
+    fun onBrightnessChange(brightness: Float) {
+        dimRepository.setLevel(MainUiState.levelFromBrightness(brightness))
     }
 
     /** 案内の「設定を開く」が押された。 */
