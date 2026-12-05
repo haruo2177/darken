@@ -4,7 +4,8 @@ import kotlin.math.roundToInt
 
 /**
  * 画面を暗くする機能の状態。
- * [enabled] はユーザーが望むオン/オフで、サービスが止まっても変わらない。実際に暗くなるのは、これがオンでサービスが稼働中のとき。
+ * [enabled] はユーザー補助の有効一覧に Darken がいるか（＝ユーザーから見たオン/オフ。保存はしない）。
+ * PayPay などが見ているのもこの一覧なので、表示とずれない。実際に暗くなるのは、これがオンでサービスが接続中のときだけ。
  */
 data class DimState(
     val enabled: Boolean = false,

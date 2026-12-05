@@ -22,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -99,6 +101,19 @@ fun MainScreenContent(
                             text = stringResource(R.string.dim_switch_description),
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        // オンにしてから暗くなるまでの間。出し入れでほかの部品が動かないよう、
+                        // 場所は常に取っておき、出さないときは見えなくする（読み上げもしない）
+                        Text(
+                            text = stringResource(R.string.dim_connecting),
+                            modifier = if (uiState.connecting) {
+                                Modifier
+                            } else {
+                                Modifier
+                                    .alpha(0f)
+                                    .clearAndSetSemantics {}
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                     Switch(
                         checked = uiState.dimEnabled,
@@ -135,10 +150,10 @@ fun MainScreenContent(
 
             Text(
                 text = stringResource(
-                    if (uiState.serviceRunning) {
-                        R.string.service_status_running
+                    if (uiState.canTurnOnAutomatically) {
+                        R.string.setup_status_ready
                     } else {
-                        R.string.service_status_stopped
+                        R.string.setup_status_not_ready
                     }
                 ),
                 style = MaterialTheme.typography.bodyMedium
@@ -149,8 +164,28 @@ fun MainScreenContent(
     if (uiState.showPermissionGuide) {
         AlertDialog(
             onDismissRequest = onDismissGuide,
-            title = { Text(text = stringResource(R.string.permission_guide_title)) },
-            text = { Text(text = stringResource(R.string.permission_guide_message)) },
+            title = {
+                Text(
+                    text = stringResource(
+                        if (uiState.permissionGuideForOff) {
+                            R.string.permission_guide_off_title
+                        } else {
+                            R.string.permission_guide_title
+                        }
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        if (uiState.permissionGuideForOff) {
+                            R.string.permission_guide_off_message
+                        } else {
+                            R.string.permission_guide_message
+                        }
+                    )
+                )
+            },
             // 設定から戻ったときに閉じるので、ここでは閉じない
             confirmButton = {
                 TextButton(onClick = onOpenSettingsFromGuide) {
@@ -185,7 +220,12 @@ private fun MainScreenStoppedPreview() {
 private fun MainScreenEnabledPreview() {
     DarkenTheme {
         MainScreenContent(
-            uiState = MainUiState(isLoading = false, dimEnabled = true, brightness = 0.3f, serviceRunning = true),
+            uiState = MainUiState(
+                isLoading = false,
+                dimEnabled = true,
+                brightness = 0.3f,
+                canTurnOnAutomatically = true,
+            ),
             onToggle = {},
             onBrightnessChange = {},
             onOpenSettingsFromGuide = {},
@@ -200,6 +240,40 @@ private fun MainScreenGuidePreview() {
     DarkenTheme {
         MainScreenContent(
             uiState = MainUiState(isLoading = false, showPermissionGuide = true),
+            onToggle = {},
+            onBrightnessChange = {},
+            onOpenSettingsFromGuide = {},
+            onDismissGuide = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MainScreenConnectingPreview() {
+    DarkenTheme {
+        MainScreenContent(
+            uiState = MainUiState(isLoading = false, dimEnabled = true, connecting = true),
+            onToggle = {},
+            onBrightnessChange = {},
+            onOpenSettingsFromGuide = {},
+            onDismissGuide = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MainScreenOffGuidePreview() {
+    DarkenTheme {
+        MainScreenContent(
+            uiState = MainUiState(
+                isLoading = false,
+                dimEnabled = true,
+                connecting = true,
+                showPermissionGuide = true,
+                permissionGuideForOff = true,
+            ),
             onToggle = {},
             onBrightnessChange = {},
             onOpenSettingsFromGuide = {},

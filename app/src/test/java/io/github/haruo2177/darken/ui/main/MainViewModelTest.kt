@@ -1,12 +1,15 @@
 package io.github.haruo2177.darken.ui.main
 
 import io.github.haruo2177.darken.domain.model.DimState
+import io.github.haruo2177.darken.domain.model.ToggleResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -43,80 +46,197 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `稼働中にオンにすると暗くなり、案内は出ない`() = runTest {
-        collectUiState()
-        repository.setServiceRunning(true)
-
-        viewModel.onToggle(true)
-
-        assertTrue(viewModel.uiState.value.dimEnabled)
-        assertTrue(viewModel.uiState.value.serviceRunning)
-        assertFalse(viewModel.uiState.value.showPermissionGuide)
-    }
-
-    @Test
-    fun `未稼働でオンにすると案内が出て、暗くならない`() = runTest {
+    fun `オンにして DONE ならオン表示になり、案内は出ない`() = runTest {
         collectUiState()
 
         viewModel.onToggle(true)
 
-        assertTrue(viewModel.uiState.value.showPermissionGuide)
-        assertFalse(viewModel.uiState.value.dimEnabled)
-        // 望むオンも保存しない
-        assertFalse(repository.dimState.value!!.enabled)
-    }
-
-    @Test
-    fun `案内から設定を開き、許可して戻ると自動で暗くなる`() = runTest {
-        collectUiState()
-        viewModel.onToggle(true)
-        viewModel.onGuideSettingsOpened()
-
-        repository.setServiceRunning(true)
-        viewModel.onResume()
-
+        assertEquals(1, repository.turnOnCount)
         assertTrue(viewModel.uiState.value.dimEnabled)
         assertFalse(viewModel.uiState.value.showPermissionGuide)
     }
 
     @Test
-    fun `案内から設定を開いて許可しても、画面に戻るまでは暗くならない`() = runTest {
+    fun `オンにして NEEDS_PERMISSION ならオン用の案内が出て、オフのまま`() = runTest {
         collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
+
+        viewModel.onToggle(true)
+
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+        assertFalse(viewModel.uiState.value.permissionGuideForOff)
+        assertFalse(viewModel.uiState.value.dimEnabled)
+    }
+
+    @Test
+    fun `オフにして NEEDS_PERMISSION ならオフ用の案内が出て、オンのまま`() = runTest {
+        collectUiState()
+        repository.setListed(true)
+        repository.turnOffResult = ToggleResult.NEEDS_PERMISSION
+
+        viewModel.onToggle(false)
+
+        assertEquals(1, repository.turnOffCount)
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+        assertTrue(viewModel.uiState.value.permissionGuideForOff)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+    }
+
+    @Test
+    fun `オンのあとオフにすると元に戻り、案内は閉じる`() = runTest {
+        collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
+        viewModel.onToggle(true)
+
+        viewModel.onToggle(false)
+
+        assertFalse(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+    }
+
+    @Test
+    fun `一覧にいれば接続前でもオン表示で、接続されるまでは準備中`() = runTest {
+        collectUiState()
+
+        repository.setListed(true)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.connecting)
+
+        repository.setServiceRunning(true)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `オンにしてすぐ接続されれば、準備中は出ない`() = runTest {
+        collectUiState()
+
+        viewModel.onToggle(true)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.connecting)
+
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS - 1)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.connecting)
+
+        repository.setServiceRunning(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS * 2)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `オンにして待ち時間を過ぎても接続されなければ、準備中が出る`() = runTest {
+        collectUiState()
+
+        viewModel.onToggle(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS - 1)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.connecting)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertTrue(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `待っている間に明るさを変えても、待ち時間は数え直さない`() = runTest {
+        collectUiState()
+
+        viewModel.onToggle(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS / 2)
+        runCurrent()
+        viewModel.onBrightnessChange(0.3f)
+        repository.setLevel(0.6f)
+
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS - MainViewModel.CONNECTING_DISPLAY_DELAY_MS / 2)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertTrue(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `待っている間にオフにしてすぐオンに戻すと、待ち時間を最初から数え直す`() = runTest {
+        collectUiState()
+
+        viewModel.onToggle(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS / 2)
+        runCurrent()
+        viewModel.onToggle(false)
+        viewModel.onToggle(true)
+
+        // 最初にオンにしてからの時間では、まだ出ない
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS - 1)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.connecting)
+
+        // オンに戻してから待ち時間が過ぎると出る
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertTrue(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `準備中が出ているときに接続されると、すぐ消える`() = runTest {
+        collectUiState()
+        viewModel.onToggle(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.connecting)
+
+        repository.setServiceRunning(true)
+
+        // 時間を進めなくても消える
+        assertFalse(viewModel.uiState.value.connecting)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+    }
+
+    @Test
+    fun `準備中が出ているときにオフにすると、すぐ消える`() = runTest {
+        collectUiState()
+        viewModel.onToggle(true)
+        advanceTimeBy(MainViewModel.CONNECTING_DISPLAY_DELAY_MS)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.connecting)
+
+        viewModel.onToggle(false)
+
+        assertFalse(viewModel.uiState.value.connecting)
+        assertFalse(viewModel.uiState.value.dimEnabled)
+    }
+
+    @Test
+    fun `オフのときは接続していなくても準備中にならない`() = runTest {
+        collectUiState()
+
+        assertFalse(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.connecting)
+    }
+
+    @Test
+    fun `案内から設定を開き、設定画面でオンにして戻ると、オン表示で案内が閉じる`() = runTest {
+        collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
         viewModel.onToggle(true)
         viewModel.onGuideSettingsOpened()
 
-        repository.setServiceRunning(true)
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
-        assertTrue(viewModel.uiState.value.serviceRunning)
-    }
-
-    @Test
-    fun `案内を表示しているだけなら、onResume しても案内は残り暗くならない`() = runTest {
-        collectUiState()
-        viewModel.onToggle(true)
-
-        viewModel.onResume()
-
-        assertTrue(viewModel.uiState.value.showPermissionGuide)
-        assertFalse(viewModel.uiState.value.dimEnabled)
-    }
-
-    @Test
-    fun `案内を表示しているだけなら、許可済みになって onResume しても暗くならない`() = runTest {
-        collectUiState()
-        viewModel.onToggle(true)
-
+        repository.setListed(true)
         repository.setServiceRunning(true)
         viewModel.onResume()
 
-        assertTrue(viewModel.uiState.value.showPermissionGuide)
-        assertFalse(viewModel.uiState.value.dimEnabled)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
     }
 
     @Test
-    fun `設定を開いて許可せずに戻ると案内が閉じ、あとで許可されても暗くならない`() = runTest {
+    fun `設定を開いて何もせずに戻ると案内が閉じ、オフのまま`() = runTest {
         collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
         viewModel.onToggle(true)
         viewModel.onGuideSettingsOpened()
 
@@ -124,25 +244,28 @@ class MainViewModelTest {
 
         assertFalse(viewModel.uiState.value.showPermissionGuide)
         assertFalse(viewModel.uiState.value.dimEnabled)
-
-        repository.setServiceRunning(true)
-        viewModel.onResume()
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
     }
 
     @Test
-    fun `案内をキャンセルすると、あとで許可されても暗くならない`() = runTest {
+    fun `案内を表示しているだけなら、onResume しても案内は残る`() = runTest {
         collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
+        viewModel.onToggle(true)
+
+        viewModel.onResume()
+
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+    }
+
+    @Test
+    fun `案内をキャンセルすると閉じる`() = runTest {
+        collectUiState()
+        repository.turnOnResult = ToggleResult.NEEDS_PERMISSION
         viewModel.onToggle(true)
 
         viewModel.onGuideDismissed()
+
         assertFalse(viewModel.uiState.value.showPermissionGuide)
-
-        repository.setServiceRunning(true)
-        viewModel.onResume()
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
     }
 
     @Test
@@ -150,51 +273,40 @@ class MainViewModelTest {
         collectUiState()
 
         viewModel.onGuideSettingsOpened()
-        repository.setServiceRunning(true)
         viewModel.onResume()
 
-        assertFalse(viewModel.uiState.value.dimEnabled)
         assertFalse(viewModel.uiState.value.showPermissionGuide)
     }
 
     @Test
-    fun `オン中にサービスが止まるとオフ表示になり、再び稼働するとオンに戻る`() = runTest {
+    fun `onResume のたびに準備の許可と一覧を読み直す`() = runTest {
         collectUiState()
-        repository.setServiceRunning(true)
-        viewModel.onToggle(true)
-
-        repository.setServiceRunning(false)
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
-        assertFalse(viewModel.uiState.value.serviceRunning)
-        assertTrue(repository.dimState.value!!.enabled)
-
-        repository.setServiceRunning(true)
-
-        assertTrue(viewModel.uiState.value.dimEnabled)
-        assertTrue(viewModel.uiState.value.serviceRunning)
-    }
-
-    @Test
-    fun `オンのあとオフにすると元に戻る`() = runTest {
-        collectUiState()
-        repository.setServiceRunning(true)
-        viewModel.onToggle(true)
-
-        viewModel.onToggle(false)
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
-    }
-
-    @Test
-    fun `案内を出していないときの onResume は何も変えない`() = runTest {
-        collectUiState()
-        repository.setServiceRunning(true)
-        val before = viewModel.uiState.value
 
         viewModel.onResume()
+        viewModel.onResume()
 
-        assertEquals(before, viewModel.uiState.value)
+        assertEquals(2, repository.refreshCount)
+    }
+
+    @Test
+    fun `設定画面で直接オンやオフにすると表示に反映される`() = runTest {
+        collectUiState()
+
+        repository.setListed(true)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+
+        repository.setListed(false)
+        assertFalse(viewModel.uiState.value.dimEnabled)
+    }
+
+    @Test
+    fun `準備の許可の有無を表示する`() = runTest {
+        collectUiState()
+        assertFalse(viewModel.uiState.value.canTurnOnAutomatically)
+
+        repository.canTurnOnAutomatically.value = true
+
+        assertTrue(viewModel.uiState.value.canTurnOnAutomatically)
     }
 
     @Test
@@ -219,29 +331,21 @@ class MainViewModelTest {
     @Test
     fun `読み込み済みなら購読前から保存した値を表示する`() {
         repository.setServiceRunning(true)
+        repository.canTurnOnAutomatically.value = true
         repository.finishLoading(DimState(enabled = true, level = 0.3f))
 
         viewModel = MainViewModel(repository)
 
         assertFalse(viewModel.uiState.value.isLoading)
         assertTrue(viewModel.uiState.value.dimEnabled)
+        assertTrue(viewModel.uiState.value.canTurnOnAutomatically)
         assertEquals(0.7f, viewModel.uiState.value.brightness)
         assertEquals(70, viewModel.uiState.value.brightnessPercent)
     }
 
     @Test
-    fun `保存した状態がオンでも、サービスが未稼働ならオフ表示`() = runTest {
-        repository.finishLoading(DimState(enabled = true))
-        collectUiState()
-
-        assertFalse(viewModel.uiState.value.dimEnabled)
-        assertFalse(viewModel.uiState.value.serviceRunning)
-    }
-
-    @Test
     fun `明るさを変えると暗さに変えて保存し、表示に反映される`() = runTest {
         collectUiState()
-        repository.setServiceRunning(true)
         viewModel.onToggle(true)
 
         viewModel.onBrightnessChange(0.3f)
@@ -312,7 +416,6 @@ class MainViewModelTest {
     @Test
     fun `オフのときに明るさを変えてもオンにならない`() = runTest {
         collectUiState()
-        repository.setServiceRunning(true)
 
         viewModel.onBrightnessChange(0.8f)
 

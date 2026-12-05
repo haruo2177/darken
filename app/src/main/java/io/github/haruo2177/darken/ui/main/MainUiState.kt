@@ -6,15 +6,20 @@ import kotlin.math.roundToInt
 data class MainUiState(
     /** 保存した値の読み込み中。終わるまでスイッチとスライダーを出さない。 */
     val isLoading: Boolean = true,
-    /** 実際に暗くしているか（望むオン かつ サービス稼働中）。 */
+    /** オンか（ユーザー補助の有効一覧に Darken がいる）。接続前でもオンと表示する。 */
     val dimEnabled: Boolean = false,
+    /** オンだが、サービスがまだ接続されていない（暗くなる前）。「準備中…」と添える。 */
+    val connecting: Boolean = false,
     /**
      * 画面に出す明るさ（= 1 − 暗さ）。スライダーの値で、左ほど暗い（端末の明るさバーと同じ向き）。
      * 保存するのは暗さ（[DimState.level]）のままで、変換は [brightnessFromLevel] / [levelFromBrightness] だけで行う。
      */
     val brightness: Float = brightnessFromLevel(DimState.DEFAULT_LEVEL),
-    val serviceRunning: Boolean = false,
+    /** 設定画面を開かずにオンにする準備の許可があるか。 */
+    val canTurnOnAutomatically: Boolean = false,
     val showPermissionGuide: Boolean = false,
+    /** 案内がオフ用か（false ならオン用）。 */
+    val permissionGuideForOff: Boolean = false,
 ) {
     /** 明るさの表示用の百分率。 */
     val brightnessPercent: Int get() = (brightness * 100).roundToInt()

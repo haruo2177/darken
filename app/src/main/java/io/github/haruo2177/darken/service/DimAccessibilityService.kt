@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 /**
  * 画面全体に暗い膜を重ねるためのユーザー補助サービス。
  * リポジトリの状態を購読して膜を出し入れするだけで、画面の内容は読み取らず、イベントも受け取らない。
+ * オフ要求を受けたときは、膜を消して disableSelf() で自分をオフにする。
  */
 @AndroidEntryPoint
 class DimAccessibilityService : AccessibilityService() {
@@ -39,6 +40,14 @@ class DimAccessibilityService : AccessibilityService() {
                 if (state?.enabled == true) newOverlay.show(state.level) else newOverlay.hide()
             }
         }
+        newScope.launch {
+            // オフ要求：膜を消してから、有効一覧から自分を外す（ほかのアプリのサービスは残る）
+            dimRepository.disableRequests.collect {
+                newOverlay.hide()
+                disableSelf()
+            }
+        }
+        // 出来事を取りこぼさないよう、購読を始めてから接続済みを伝える
         dimRepository.setServiceRunning(true)
     }
 

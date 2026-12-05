@@ -43,6 +43,9 @@
 - ユーザー補助サービスの宣言は最小にしている（画面の内容を取得しない、イベント種別を指定しない、`isAccessibilityTool` を付けない、アクセシビリティボタンのフラグを付けない）
 - 外部から暗さを操作できる口（exported なレシーバーなど）を作っていない
 - 暗さは domain の上下限（1 割〜9 割）の範囲内に収め、5% 刻みに丸めている（書き込み時と読み込み時の両方）
+- アプリが書く Secure 設定は `enabled_accessibility_services` の Darken の項目だけにしている（他アプリのサービスは残す。`accessibility_enabled` は書かない）
+- 有効一覧を使う判断は、保持している値ではなく、その場で読み直した一覧と許可で行っている
+- `disableSelf()` は、リポジトリのオフ要求の出来事（`disableRequests`）を受けたときだけ呼んでいる
 
 ## 動作確認用の権限付与
 
@@ -69,9 +72,22 @@ NEW=$(printf '%s' "$CUR" | tr ':' '\n' | grep -vxF "$SVC" | paste -sd: -)
 ```
 
 - どちらも対象端末で効くことを確認済み。ただし、付与の「現在の値が空 / `null`」の分岐は実機では未検証。
-- 取り消しは、Darken だけが有効な場合や Darken が含まれていない場合は何もせず、終了コード 1 で終わるが、失敗ではない。Darken だけが有効な場合は、端末の設定画面でオフにする。
-- 取り消すとサービスが切断され、暗い膜は消える（保存したオン/オフは残るので、付与し直すと、保存がオンなら再び暗くなる）。
+- 取り消しは、Darken だけが有効な場合や Darken が含まれていない場合は何もせず、終了コード 1 で終わるが、失敗ではない。Darken だけが有効な場合は、端末の設定画面でオフにするか、`adb -s <シリアル> shell settings put secure enabled_accessibility_services ""` で外す（`accessibility_enabled` は OS が自動で 0 にする。#10 で実測）。
+- Darken のオン/オフは、この有効一覧そのもの（#10）。取り消すとサービスが切断されてオフになり、暗い膜は消える。付与し直すとオンになり、保存した暗さで暗くなる。
 - 強制停止（`am force-stop`）すると、ユーザー補助の許可が外れる。上書きインストールでは外れない。
+
+準備の許可（`WRITE_SECURE_SETTINGS`。設定画面を開かずにオンにするため。#10）の付与と取り消し:
+
+```bash
+export PATH="$LOCALAPPDATA/Android/Sdk/platform-tools:$PATH"; adb -s <シリアル> shell pm grant io.github.haruo2177.darken android.permission.WRITE_SECURE_SETTINGS
+export PATH="$LOCALAPPDATA/Android/Sdk/platform-tools:$PATH"; adb -s <シリアル> shell pm revoke io.github.haruo2177.darken android.permission.WRITE_SECURE_SETTINGS
+export PATH="$LOCALAPPDATA/Android/Sdk/platform-tools:$PATH"; adb -s <シリアル> shell dumpsys package io.github.haruo2177.darken | grep 'WRITE_SECURE_SETTINGS: granted=true'
+```
+
+- 付与できたかどうかは、終了コードでは判断できない。宣言のない版に付与しても、終了コード 0 でエラーも出ずに何も起きない（実測）。必ず `dumpsys package` で `granted=true` を確かめる。
+- 付与・取り消しのどちらでも、アプリのプロセスは落とされず、サービスもつなぎ直されない（実測）。アプリは画面に戻ったときに読み直す。
+- アンインストールすると消える（debug 版と release 版の入れ替えも同じ）。
+- dev-cycle は、インストールのたびに、ユーザー補助の「付与」に加えて、この `pm grant` も実行する（すでに付与済みでも害はない。アンインストールして入れ直したあとは、これがないと消えたままになる）。
 
 例（通知の権限）:
 

@@ -5,10 +5,13 @@
     <string name="dim_switch_description">明るさを最低にしてもまぶしいときに、画面全体をさらに暗くします。</string>
     <string name="brightness_label">明るさ</string>
     <string name="brightness_value">%1$d%%</string>
-    <string name="service_status_running">ユーザー補助の許可: オン</string>
-    <string name="service_status_stopped">ユーザー補助の許可: オフ（暗くするには許可が必要です）</string>
+    <string name="dim_connecting">準備中…</string>
+    <string name="setup_status_ready">設定画面を開かずにオンにする準備: できています</string>
+    <string name="setup_status_not_ready">設定画面を開かずにオンにする準備: まだです（オンにするたびに設定画面での許可が要ります）</string>
     <string name="permission_guide_title">ユーザー補助の許可が必要です</string>
-    <string name="permission_guide_message">画面全体を暗くするために、ユーザー補助の許可を使います。画面の内容は読み取りません。\n\n1.「設定を開く」を押す\n2.「ダウンロードしたアプリ」の「Darken」を選ぶ\n3.「Darken を使用」をオンにして「許可」を押す\n4. 戻るボタンでこの画面に戻ると、自動で暗くなります</string>
+    <string name="permission_guide_message">画面全体を暗くするために、ユーザー補助の許可を使います。画面の内容は読み取りません。\n\n1.「設定を開く」を押す\n2.「ダウンロードしたアプリ」の「Darken」を選ぶ\n3.「Darken を使用」をオンにして「許可」を押す\n4. 許可すると、すぐに暗くなります。戻るボタンでこの画面に戻れます\n\nパソコンから一度だけ準備の許可を与えると、次からは設定画面を開かずにオンにできます。</string>
+    <string name="permission_guide_off_title">設定画面でオフにしてください</string>
+    <string name="permission_guide_off_message">いまはこの画面からオフにできないため、設定画面でオフにします。\n\n1.「設定を開く」を押す\n2.「ダウンロードしたアプリ」の「Darken」を選ぶ\n3.「Darken を使用」をオフにする\n\n戻るボタンでこの画面に戻れます。</string>
     <string name="permission_guide_open_settings">設定を開く</string>
     <string name="permission_guide_cancel">キャンセル</string>
     <string name="accessibility_service_summary">画面全体をさらに暗くします</string>

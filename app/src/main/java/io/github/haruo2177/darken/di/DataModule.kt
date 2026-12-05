@@ -1,5 +1,6 @@
 package io.github.haruo2177.darken.di
 
+import android.content.ComponentName
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -12,6 +13,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.haruo2177.darken.service.DimAccessibilityService
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +24,11 @@ import kotlinx.coroutines.SupervisorJob
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
+
+/** Darken のユーザー補助サービス名（有効一覧に書く `pkg/cls` の完全な形）。 */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class DarkenServiceId
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -45,4 +52,10 @@ object DataModule {
             scope = scope,
             produceFile = { context.preferencesDataStoreFile("dim_settings") },
         )
+
+    /** クラス名から作るので、名前を変えても一覧に書く文字列がずれない。 */
+    @Provides
+    @DarkenServiceId
+    fun provideDarkenServiceId(@ApplicationContext context: Context): String =
+        ComponentName(context, DimAccessibilityService::class.java).flattenToString()
 }

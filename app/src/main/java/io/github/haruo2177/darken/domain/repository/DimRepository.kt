@@ -1,22 +1,41 @@
 package io.github.haruo2177.darken.domain.repository
 
 import io.github.haruo2177.darken.domain.model.DimState
+import io.github.haruo2177.darken.domain.model.ToggleResult
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface DimRepository {
 
-    /** ユーザーが望むオン/オフと暗さ。保存した値の読み込みが終わるまでは null。 */
+    /** オン/オフ（ユーザー補助の有効一覧に Darken がいるか）と暗さ。保存した暗さの読み込みが終わるまでは null。 */
     val dimState: StateFlow<DimState?>
 
-    /** ユーザー補助サービスが接続済み（暗くできる状態）か。暗さのオン/オフとは別に持つ。 */
+    /** ユーザー補助サービスが接続済み（暗くできる状態）か。 */
     val serviceRunning: StateFlow<Boolean>
 
-    /** オン/オフを切り替える。サービスが未稼働のときの true と、読み込み前の呼び出しは無視する。 */
-    fun setEnabled(enabled: Boolean)
+    /** 設定画面を開かずにオンにする準備の許可（WRITE_SECURE_SETTINGS）があるか。 */
+    val canTurnOnAutomatically: StateFlow<Boolean>
+
+    /**
+     * オフ要求の出来事。サービスが購読し、膜を消して disableSelf() を呼ぶ。
+     * - 出すのはサービスが接続中（[serviceRunning] が true）のときだけ。
+     * - サービスは購読を始めてから setServiceRunning(true) を呼ぶ（取りこぼし防止。呼び出しはすべてメインスレッド）。
+     * - disableSelf() を 2 回呼んでも害はない。
+     */
+    val disableRequests: Flow<Unit>
+
+    /** オンにする（有効一覧に Darken を書き足す）。準備の許可がなく、書けないときは [ToggleResult.NEEDS_PERMISSION]。 */
+    fun turnOn(): ToggleResult
+
+    /** オフにする（接続中ならサービスに disableSelf() させる）。接続しておらず、許可もないときは [ToggleResult.NEEDS_PERMISSION]。 */
+    fun turnOff(): ToggleResult
 
     /** 暗さを変える。範囲外の値は上下限に収め、5% 刻みに丸める。オン/オフは変えない。読み込み前の呼び出しは無視する。 */
     fun setLevel(level: Float)
 
-    /** サービスが接続・切断を通知する。望むオン/オフは変えない。 */
+    /** サービスが接続・切断を通知する。 */
     fun setServiceRunning(running: Boolean)
+
+    /** 準備の許可と有効一覧を読み直す（画面に戻ったときに呼ぶ）。 */
+    fun refresh()
 }
