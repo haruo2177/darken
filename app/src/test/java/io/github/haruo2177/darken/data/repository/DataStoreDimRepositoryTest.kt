@@ -452,6 +452,39 @@ class DataStoreDimRepositoryTest {
         assertTrue(repository.serviceRunning.value)
     }
 
+    @Test
+    fun `オン_オフ（enabled）は暗さの読み込みを待たず、作った時点から一覧のとおり`() = runBlocking {
+        settings = FakeAccessibilitySettings(enabledServices = "$OTHER:$DARKEN")
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
+        repository = DataStoreDimRepository(NeverLoadingDataStore(), settings, scope)
+
+        assertNull(repository.dimState.value)
+        assertTrue(repository.enabled.value)
+
+        settings.enabledServices = OTHER
+        repository.refresh()
+        assertFalse(repository.enabled.value)
+    }
+
+    @Test
+    fun `読み込み後のオン_オフ（enabled）は、turnOn・turnOff・外からの変化のあとも dimState と一致する`() = runBlocking {
+        start(FakeAccessibilitySettings(enabledServices = OTHER, canWrite = true))
+        awaitLoaded()
+        assertFalse(repository.enabled.value)
+
+        repository.turnOn()
+        assertTrue(repository.enabled.value)
+        assertEquals(repository.dimState.value!!.enabled, repository.enabled.value)
+
+        repository.turnOff()
+        assertFalse(repository.enabled.value)
+        assertEquals(repository.dimState.value!!.enabled, repository.enabled.value)
+
+        settings.changeExternally("$OTHER:$DARKEN")
+        withTimeout(TIMEOUT_MS) { repository.enabled.first { it } }
+        assertEquals(repository.dimState.value!!.enabled, repository.enabled.value)
+    }
+
     /** いつまでも値を出さない DataStore。読み込みが終わらない状況を作る。 */
     private class NeverLoadingDataStore : DataStore<Preferences> {
         override val data: Flow<Preferences> = flow { awaitCancellation() }

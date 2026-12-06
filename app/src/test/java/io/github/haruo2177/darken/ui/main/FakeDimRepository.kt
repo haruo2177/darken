@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 class FakeDimRepository : DimRepository {
 
     override val dimState = MutableStateFlow<DimState?>(null)
+    override val enabled = MutableStateFlow(false)
     override val serviceRunning = MutableStateFlow(false)
     override val canTurnOnAutomatically = MutableStateFlow(false)
     override val disableRequests = MutableSharedFlow<Unit>()
@@ -30,10 +31,12 @@ class FakeDimRepository : DimRepository {
     /** 保存した値の読み込みが終わったことにする。 */
     fun finishLoading(state: DimState = DimState()) {
         dimState.value = state
+        enabled.value = state.enabled
     }
 
-    /** 外（設定画面など）で有効一覧が変わったことにする。 */
+    /** 外（設定画面など）で有効一覧が変わったことにする。[enabled] は読み込み前でも変わる。 */
     fun setListed(listed: Boolean) {
+        enabled.value = listed
         dimState.update { it?.copy(enabled = listed) }
     }
 

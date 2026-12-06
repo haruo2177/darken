@@ -7,8 +7,17 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface DimRepository {
 
-    /** オン/オフ（ユーザー補助の有効一覧に Darken がいるか）と暗さ。保存した暗さの読み込みが終わるまでは null。 */
+    /**
+     * オン/オフ（ユーザー補助の有効一覧に Darken がいるか）と暗さ。保存した暗さの読み込みが終わるまでは null。
+     * オン/オフだけを見たいとき（通知バーのボタン）は [enabled] を使う。
+     */
     val dimState: StateFlow<DimState?>
+
+    /**
+     * オン/オフ（ユーザー補助の有効一覧に Darken がいるか）。暗さの読み込みを待たず、作った時点から正しい。
+     * 読み込み後は [dimState] の enabled と常に一致する。
+     */
+    val enabled: StateFlow<Boolean>
 
     /** ユーザー補助サービスが接続済み（暗くできる状態）か。 */
     val serviceRunning: StateFlow<Boolean>

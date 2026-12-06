@@ -42,7 +42,7 @@ class DataStoreDimRepository @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
 ) : DimRepository {
 
-    /** 公開する 3 つの値のもと。[lock] の中でだけ読み書きする。 */
+    /** 公開する 4 つの値のもと。[lock] の中でだけ読み書きする。 */
     private data class Internal(
         /** 暗さ。読み込み前は null。 */
         val level: Float?,
@@ -59,6 +59,10 @@ class DataStoreDimRepository @Inject constructor(
 
     private val _dimState = MutableStateFlow<DimState?>(null)
     override val dimState: StateFlow<DimState?> = _dimState.asStateFlow()
+
+    // init の refresh() より前に宣言する（宣言の順に初期化されるため）
+    private val _enabled = MutableStateFlow(false)
+    override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val _serviceRunning = MutableStateFlow(false)
     override val serviceRunning: StateFlow<Boolean> = _serviceRunning.asStateFlow()
@@ -170,6 +174,7 @@ class DataStoreDimRepository @Inject constructor(
             val next = transform(internal)
             internal = next
             _dimState.value = next.level?.let { DimState(enabled = next.listed, level = it) }
+            _enabled.value = next.listed
             _serviceRunning.value = next.running
             _canTurnOn.value = next.canWrite
         }

@@ -3,21 +3,20 @@ package io.github.haruo2177.darken.ui.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.haruo2177.darken.GuideRequest
+import io.github.haruo2177.darken.domain.model.CONNECTING_DISPLAY_DELAY_MS as SHARED_CONNECTING_DISPLAY_DELAY_MS
 import io.github.haruo2177.darken.domain.model.DimState
 import io.github.haruo2177.darken.domain.model.ToggleResult
+import io.github.haruo2177.darken.domain.model.connectingDisplay
 import io.github.haruo2177.darken.domain.repository.DimRepository
 import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -42,23 +41,13 @@ class MainViewModel @Inject constructor(
     private val guide = MutableStateFlow(Guide(GuideState.NONE))
 
     /**
-     * 「準備中…」を出すか。オンで接続前の状態が [CONNECTING_DISPLAY_DELAY_MS] 以上続いたときだけ true にする。
-     * オンにしてすぐ接続される通常の場合に、一瞬だけ表示がちらつくのを防ぐ。接続されたら（またはオフになったら）すぐ false にする。
+     * 「準備中…」を出すか。オンで接続前の状態が [CONNECTING_DISPLAY_DELAY_MS] 以上続いたときだけ true にする（[connectingDisplay]）。
+     * 画面のオン表示に合わせ、読み込み前（null）はオフとして扱う。
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val showConnecting: Flow<Boolean> = combine(
-        dimRepository.dimState,
-        dimRepository.serviceRunning,
-    ) { dimState, serviceRunning ->
-        dimState?.enabled == true && !serviceRunning
-    }.distinctUntilChanged()
-        .transformLatest { connecting ->
-            if (connecting) delay(CONNECTING_DISPLAY_DELAY_MS)
-            emit(connecting)
-        }
-        // 待っている間もほかの表示を止めないよう、最初は出さない状態から始める
-        .onStart { emit(false) }
-        .distinctUntilChanged()
+    private val showConnecting: Flow<Boolean> = connectingDisplay(
+        enabled = dimRepository.dimState.map { it?.enabled == true },
+        serviceRunning = dimRepository.serviceRunning,
+    )
 
     val uiState: StateFlow<MainUiState> = combine(
         dimRepository.dimState,
@@ -112,6 +101,22 @@ class MainViewModel @Inject constructor(
         dimRepository.setLevel(MainUiState.levelFromBrightness(brightness))
     }
 
+    /**
+     * 通知バーのボタンから、案内を出すよう頼まれた（許可がなくて切り替えられなかった）。案内を出すだけで、オン/オフは変えない。
+     * 一覧を読み直し、すでに頼まれた向きになっていれば（画面を開くまでに設定画面で切り替えたなど）案内は出さない。
+     * オフ用は、サービスがすでにつながっていれば出さない（許可がなくてもスイッチだけでオフにできるため）。
+     * 暗さの読み込み前でも、オン/オフ（[DimRepository.enabled]）は分かるので判断できる。
+     */
+    fun onGuideRequested(request: GuideRequest) {
+        dimRepository.refresh()
+        val forOff = request == GuideRequest.TURN_OFF
+        val alreadyDone = dimRepository.enabled.value != forOff
+        val canTurnOffBySwitch = forOff && dimRepository.serviceRunning.value
+        if (!alreadyDone && !canTurnOffBySwitch) {
+            guide.value = Guide(GuideState.SHOWING, forOff = forOff)
+        }
+    }
+
     /** 案内の「設定を開く」が押された。 */
     fun onGuideSettingsOpened() {
         val current = guide.value
@@ -136,7 +141,7 @@ class MainViewModel @Inject constructor(
     }
 
     companion object {
-        /** オンで接続前の状態がこの時間（ミリ秒）続いたら「準備中…」を出す。 */
-        internal const val CONNECTING_DISPLAY_DELAY_MS = 1_000L
+        /** オンで接続前の状態がこの時間（ミリ秒）続いたら「準備中…」を出す。通知バーのボタンと共通（domain の値）。 */
+        internal const val CONNECTING_DISPLAY_DELAY_MS = SHARED_CONNECTING_DISPLAY_DELAY_MS
     }
 }

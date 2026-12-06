@@ -26,7 +26,7 @@
 - アーキテクチャ: MVVM + Clean Architecture
   - `ui/`（画面・ViewModel）→ `domain/`（モデル・リポジトリのインターフェース）← `data/`（リポジトリの実装）
   - 状態は ViewModel が `StateFlow` で公開し、画面は `collectAsStateWithLifecycle` で購読する
-  - `service/`（ユーザー補助サービス。`domain/` のリポジトリに依存し、リポジトリを購読して暗い膜を出し入れする）
+  - `service/`（ユーザー補助サービス。`domain/` のリポジトリに依存し、リポジトリを購読して暗い膜を出し入れする。通知バーのボタン（クイック設定タイル、#5）もここに置き、リポジトリを購読して表示し、押されたらリポジトリでオン/オフを切り替える）
 - DI: Hilt（`di/` にモジュールを置く）
 - 非同期: Kotlin Coroutines / Flow
 - 永続化: 設定値は DataStore（Preferences。#4 で導入、`di/` で 1 つだけ作る）。構造化データが必要になったら Room
@@ -41,7 +41,9 @@
 
 - 状態の書き込みは、すべてリポジトリ経由で行っている（画面やサービスが、リポジトリを通さずに暗さの状態を変えていない）
 - ユーザー補助サービスの宣言は最小にしている（画面の内容を取得しない、イベント種別を指定しない、`isAccessibilityTool` を付けない、アクセシビリティボタンのフラグを付けない）
-- 外部から暗さを操作できる口（exported なレシーバーなど）を作っていない
+- 外部から暗さを操作できる口（exported なレシーバーなど）を作っていない。例外として、通知バーのボタン（`DimTileService`）は exported だが `BIND_QUICK_SETTINGS_TILE` で守り、システム（SystemUI）からだけ呼べる。`MainActivity` が受け取る案内の extra（`GuideRequest`）は案内を出すだけで、オン/オフや暗さを変えない
+- 通知バーのボタンが呼ぶのはリポジトリの `turnOn()` / `turnOff()` / `refresh()` だけで、Secure 設定や `disableSelf()` に直接触れていない。表示を変える処理からリポジトリを呼んでいない
+- ユーザー補助の宣言に `tileService` を付けていない（通知バーのボタンは独立したボタンとして置く）
 - 暗さは domain の上下限（1 割〜9 割）の範囲内に収め、5% 刻みに丸めている（書き込み時と読み込み時の両方）
 - アプリが書く Secure 設定は `enabled_accessibility_services` の Darken の項目だけにしている（他アプリのサービスは残す。`accessibility_enabled` は書かない）
 - 有効一覧を使う判断は、保持している値ではなく、その場で読み直した一覧と許可で行っている

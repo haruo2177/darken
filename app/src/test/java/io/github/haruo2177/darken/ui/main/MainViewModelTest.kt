@@ -1,5 +1,6 @@
 package io.github.haruo2177.darken.ui.main
 
+import io.github.haruo2177.darken.GuideRequest
 import io.github.haruo2177.darken.domain.model.DimState
 import io.github.haruo2177.darken.domain.model.ToggleResult
 import kotlinx.coroutines.Dispatchers
@@ -423,5 +424,94 @@ class MainViewModelTest {
         assertEquals(80, viewModel.uiState.value.brightnessPercent)
         assertFalse(viewModel.uiState.value.dimEnabled)
         assertFalse(repository.dimState.value!!.enabled)
+    }
+
+    @Test
+    fun `ボタンからオン用の案内を頼まれると、オフのときはオン用の案内を出し、切り替えはしない`() = runTest {
+        collectUiState()
+
+        viewModel.onGuideRequested(GuideRequest.TURN_ON)
+
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+        assertFalse(viewModel.uiState.value.permissionGuideForOff)
+        assertFalse(viewModel.uiState.value.dimEnabled)
+        assertEquals(0, repository.turnOnCount)
+        assertEquals(0, repository.turnOffCount)
+    }
+
+    @Test
+    fun `ボタンからオフ用の案内を頼まれると、一覧にいるときはオフ用の案内を出し、切り替えはしない`() = runTest {
+        collectUiState()
+        repository.setListed(true)
+
+        viewModel.onGuideRequested(GuideRequest.TURN_OFF)
+
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+        assertTrue(viewModel.uiState.value.permissionGuideForOff)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertEquals(0, repository.turnOnCount)
+        assertEquals(0, repository.turnOffCount)
+    }
+
+    @Test
+    fun `ボタンからオフ用の案内を頼まれても、サービスがつながっていれば案内は出さない`() = runTest {
+        collectUiState()
+        repository.setListed(true)
+        repository.setServiceRunning(true)
+
+        viewModel.onGuideRequested(GuideRequest.TURN_OFF)
+
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+        assertTrue(viewModel.uiState.value.dimEnabled)
+        assertEquals(0, repository.turnOffCount)
+    }
+
+    @Test
+    fun `ボタンから頼まれた向きにすでになっていれば、案内は出さない`() = runTest {
+        collectUiState()
+
+        viewModel.onGuideRequested(GuideRequest.TURN_OFF)
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+
+        repository.setListed(true)
+        viewModel.onGuideRequested(GuideRequest.TURN_ON)
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+    }
+
+    @Test
+    fun `ボタンから案内を頼まれたら、一覧と許可を読み直す`() = runTest {
+        collectUiState()
+
+        viewModel.onGuideRequested(GuideRequest.TURN_ON)
+
+        assertEquals(1, repository.refreshCount)
+    }
+
+    @Test
+    fun `ボタンからの案内は onResume では残り、設定を開いてから戻ると閉じる`() = runTest {
+        collectUiState()
+        viewModel.onGuideRequested(GuideRequest.TURN_ON)
+
+        viewModel.onResume()
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+
+        viewModel.onGuideSettingsOpened()
+        viewModel.onResume()
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+    }
+
+    @Test
+    fun `暗さの読み込み中でも、ボタンからの案内は出る`() = runTest {
+        repository.dimState.value = null
+        repository.enabled.value = false
+        viewModel = MainViewModel(repository)
+        collectUiState()
+        assertFalse(viewModel.uiState.value.showPermissionGuide)
+
+        viewModel.onGuideRequested(GuideRequest.TURN_ON)
+
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.showPermissionGuide)
+        assertFalse(viewModel.uiState.value.permissionGuideForOff)
     }
 }
